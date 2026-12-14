@@ -14,4 +14,5 @@ design-system-sella
 design-system-sella-light/design-system-preview.html
 my-app/dist
 my-app/tests
-public
+my-app/preview
+/public/

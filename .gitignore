@@ -5,6 +5,7 @@
 node_modules/
 .vercel/
 /public/
+/my-app/preview/
 __pycache__/
 .supabase/
 supabase/.temp/

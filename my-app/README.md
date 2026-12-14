@@ -16,14 +16,14 @@ Acesse o endereço indicado pelo Vite, normalmente `http://localhost:5173`.
 
 Todos os módulos usam a API Flask protegida. O frontend chama `/api` no mesmo domínio; Vite encaminha para `127.0.0.1:5153`. O frontend informa quando ela está indisponível e não preenche a interface com dados fictícios. Manter `VITE_API_URL=/api` para preservar o fluxo de cookie e origem. Reinicie o Vite depois de alterar variáveis.
 
-O backend usa Supabase Auth, PostgreSQL e Storage privado. Iniciar com `python run_server.py` em `../backend`; configurações e dependências em [backend/README.md](../backend/README.md). Não é necessário configurar MySQL ou senha de conexão PostgreSQL no runtime. A API não aplica migrações nem cria dados de teste ao iniciar.
+O backend usa Supabase Auth e PostgreSQL. O Storage privado anterior foi preservado, mas o envio e a consulta de comprovantes foram removidos. Iniciar com `python run_server.py` em `../backend`; configurações e dependências em [backend/README.md](../backend/README.md). Não é necessário configurar MySQL ou senha de conexão PostgreSQL no runtime. A API não aplica migrações nem cria dados de teste ao iniciar.
 
 ## Fluxos disponíveis
 
 - **Visão geral:** aulas em um bloco vertical à esquerda; tarefas e mensalidades empilhadas à direita.
 - **Alunos:** busca por nome, telefone e e-mail, filtro por periodicidade do plano e ficha com os dados fornecidos pela API.
 - **Novo aluno:** formulário agrupado em informações pessoais, endereço e plano, com validação de formato, estado de envio e recuperação de erros sem apagar o que foi digitado.
-- **Pagamentos:** seleção de mês, busca, filtros por situação e confirmação manual com método de pagamento. Pix aceita comprovante opcional em PDF, JPG, PNG ou WEBP de até 10 MB. É possível consultar, editar, abrir/baixar o comprovante e desfazer a confirmação.
+- **Pagamentos:** seleção de mês, busca, filtros por situação e confirmação manual com método de pagamento. É possível consultar, editar e desfazer a confirmação. Não há envio ou consulta de comprovantes.
 - **Agenda:** mês, semana, dia e lista em português; adicionar, editar, excluir, arrastar e redimensionar aulas.
 - **Tarefas:** adicionar, concluir, reabrir e excluir, com persistência no servidor. Dados antigos do navegador podem ser exportados separadamente.
 
@@ -31,17 +31,17 @@ O backend usa Supabase Auth, PostgreSQL e Storage privado. Iniciar com `python r
 
 Login obrigatório para a conta administrativa. O navegador recebe cookie HttpOnly e mantém somente o token CSRF em memória; não armazena JWT ou refresh token do Supabase. A Secret key é exclusiva do backend. Todos os módulos são persistidos no Supabase pela API e atualizados ao retornar à aba.
 
-Novos pagamentos são separados por aluno/mês no PostgreSQL e comprovantes no Storage privado. Confirmar dezembro não confirma janeiro. Gravações aguardam resposta do servidor e usam idempotência/versão para evitar duplicação e sobrescrita. Em conflitos, atualizar os dados antes de tentar novamente.
+Novos pagamentos são separados por aluno/mês no PostgreSQL. Confirmar dezembro não confirma janeiro. Gravações aguardam resposta do servidor e usam idempotência/versão para evitar duplicação e sobrescrita. Em conflitos, atualizar os dados antes de tentar novamente.
 
 localStorage e IndexedDB anteriores foram preservados. O aviso de dados anteriores permite baixar cópia JSON com tarefas, agenda, confirmações e arquivos. Não são misturados automaticamente ao banco remoto, pois IDs de alunos de bases distintas não são equivalentes. A chave ainda mais antiga `confirmPaid` não é importada por não conter competência. A base SQLite de demonstração permanece separada.
 
-Métodos: Pix, dinheiro, cartão de crédito/débito, transferência e boleto. Anexo somente para Pix e opcional, PDF/JPG/PNG/WEBP até 10 MB. O servidor analisa PDFs e verifica imagens, além das verificações do frontend; SVG, arquivos vazios e inválidos são recusados. Downloads exigem sessão. Não há arquivos base64 no armazenamento operacional do navegador.
+Métodos: Pix, dinheiro, cartão de crédito/débito, transferência e boleto. As confirmações são enviadas em JSON, sem arquivos. A API recusa anexos e não disponibiliza a antiga rota de download.
 
-Desfazer preserva método, arquivo e histórico. Ao reconfirmar, o comprovante pode ser mantido ou substituído. Substituir/remover aposenta o vínculo anterior sem apagar silenciosamente os bytes. Conciliação e retenção de versões/órfãos fazem parte da preparação operacional. URLs temporárias de visualização são liberadas ao fechar a prévia.
+Desfazer preserva método e histórico. Nenhum comprovante anterior foi excluído do Supabase. Edições de Pix preservam o vínculo anterior; a mudança para outro método segue a regra existente de aposentar o vínculo, sem apagar o arquivo. Os utilitários antigos de IndexedDB permanecem apenas para compatibilidade e exportação de dados locais.
 
 O atraso automático vale para planos mensais. Dias 29–31 são limitados ao último dia do mês selecionado. Planos trimestrais e anuais aparecem como **Verificar plano** até confirmação manual: os dados atuais da API não permitem calcular suas competências com segurança. Os indicadores do painel consideram somente mensalidades.
 
-A ficha usa os dados retornados por `GET /members`. Edição de dados pessoais, controle de frequência, instrutores e recorrência de aulas não foram adicionados. A confirmação de pagamento é um registro manual, sem transferência de valores ou envio automático de comprovantes.
+A ficha usa os dados retornados por `GET /members`. Edição de dados pessoais, controle de frequência, instrutores e recorrência de aulas não foram adicionados. A confirmação de pagamento é um registro manual, sem transferência de valores.
 
 ## Verificações
 
@@ -102,4 +102,4 @@ O material **vidro sutil** aprovado é aplicado aos estados selecionados, relóg
 
 Os controles da aplicação usam português do Brasil independentemente do idioma do navegador: seleção de mês e calendário próprios, datas em `dd/mm/aaaa`, horários em 24 horas, validações em português e botão de anexo localizado. Os valores enviados à API continuam em ISO (`aaaa-mm-dd`). Janelas externas do sistema operacional, como a escolha de arquivos, seguem o idioma do próprio sistema.
 
-Os tokens usados pela aplicação estão em [design-system-sella-light/design-system.css](../design-system-sella-light/design-system.css). A análise da referência e os critérios de adaptação estão em [design-system.md](../design-system-sella-light/design-system.md). A [prévia autônoma](../design-system-sella-light/design-system-preview.html) permite explorar as cinco páginas com dados fictícios, sem API ou armazenamento persistente. A proposta escura de `design-system-sella` foi substituída.
+Os tokens e as fontes usados pela aplicação estão em [src/styles/design-system.css](src/styles/design-system.css), dentro do próprio projeto. `npm run preview:design` gera `preview/design-system-preview.html` para explorar as cinco páginas com dados fictícios, sem API ou armazenamento persistente. A prévia é um artefato local e não é enviada à hospedagem. A aplicação não depende das antigas pastas externas de referência visual.

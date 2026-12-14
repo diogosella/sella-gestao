@@ -12,7 +12,6 @@ import { StudioContext } from '../src/lib/StudioContext.ts'
 import { monthKey } from '../src/lib/studio.ts'
 import { clearLocalizedValidity, localizeInvalidField } from '../src/lib/formValidation'
 import { paymentDetails } from '../src/lib/paymentRecords.ts'
-import tokens from '../../design-system-sella-light/design-tokens.json'
 
 const sampleMembers = ['Ana Martins', 'Bruno Costa', 'Carla Lima', 'Diego Alves', 'Elisa Rocha', 'Felipe Santos'].map((name, index) => ({ id: 101 + index, name, tel: '1199999000' + index, email: 'aluno' + index + '@example.invalid', paymentDay: String(index < 2 ? 10 : 20), subscription: index < 3 ? 'monthly' : index < 5 ? 'quarterly' : 'yearly' }))
 function sampleClasses() {
@@ -20,6 +19,13 @@ function sampleClasses() {
   return [{ id: 'demo-a', title: 'Pilates · Turma da manhã', start: at(8), end: at(8, 50), notes: '' }, { id: 'demo-b', title: 'Pilates · Aula individual', start: at(10), end: at(10, 50), notes: '' }, { id: 'demo-c', title: 'Pilates · Turma da tarde', start: at(14), end: at(14, 50), notes: '' }]
 }
 function Guide() {
+  const style = getComputedStyle(document.documentElement)
+  const value = name => style.getPropertyValue(name).trim()
+  const tokens = {
+    colors: Object.fromEntries([...style].filter(name => name.startsWith('--color-')).map(name => [name.slice(8), { value: value(name) }])),
+    typography: { scale: Object.fromEntries(['xs', 'sm', 'base', 'lg', 'xl', '2xl', '3xl', '4xl'].map(key => [key, { size: value('--text-' + key), lineHeight: value('--leading-' + key) }])) },
+    spacing: { scale: Object.fromEntries(['1', '2', '3', '4', '5', '6', '8', '10'].map(key => [key, value('--space-' + key)])) },
+  }
   return <section className="preview-guide"><h2>Sella Light · Sistema de design</h2><p>Catálogo da direção atual. Explore as cinco páginas pelo menu acima. Os dados são fictícios.</p><h3>Paleta</h3><div className="guide-swatches">{Object.entries(tokens.colors).map(([key, item]) => <div className="guide-swatch" key={key}><span style={{ background: item.value }} /><strong>{key}</strong><code>{item.value}</code></div>)}</div><h3>DM Sans · Tipografia</h3><div className="guide-types">{Object.entries(tokens.typography.scale).map(([key, type]) => <div key={key}><code>{type.size}</code><span style={{ fontSize: type.size, lineHeight: type.lineHeight, fontWeight: ['lg', 'xl', '2xl', '3xl', '4xl'].includes(key) ? 700 : 400 }}>Alunos e aulas</span></div>)}</div><h3>Escala de espaçamento</h3><div className="guide-spacing">{['1', '2', '3', '4', '5', '6', '8', '10'].map(key => <div key={key}><span style={{ width: tokens.spacing.scale[key] }} /><small>{tokens.spacing.scale[key]}</small></div>)}</div><h3>Componentes</h3><div className="guide-components"><div className="surface"><h2>Ações</h2><div className="guide-buttons"><button className="button primary" type="button">Principal</button><button className="button secondary" type="button">Secundário</button><button className="button primary" disabled>Indisponível</button></div></div><div className="surface"><label className="field">Nome do aluno<input placeholder="Exemplo de campo" autoComplete="off" /></label></div><div className="surface"><h2>Situações</h2><div className="guide-buttons"><span className="badge green">Pago</span><span className="badge amber">Pendente</span><span className="badge red">Atrasado</span><span className="badge neutral">Verificar plano</span></div></div></div><p className="guide-footnote">Prévia independente. Nenhuma API é acessada. Alterações ficam apenas na memória e são descartadas ao recarregar.</p></section>
 }
 function Preview() {

@@ -1,6 +1,6 @@
 # API do Sella
 
-O sistema usa Supabase Free para PostgreSQL, Auth e comprovantes privados. Flask concentra autenticação e validação; o navegador usa somente a API no mesmo domínio. Não é necessária senha de conexão PostgreSQL no runtime: operações parametrizadas passam por RPCs com EXECUTE restrito ao papel de servidor. O esquema `sella` continua privado.
+O sistema usa Supabase Free para PostgreSQL e Auth. O Storage de comprovantes antigos foi preservado, sem envio ou consulta de arquivos na versão atual. Flask concentra autenticação e validação; o navegador usa somente a API no mesmo domínio. Não é necessária senha de conexão PostgreSQL no runtime: operações parametrizadas passam por RPCs com EXECUTE restrito ao papel de servidor. O esquema `sella` continua privado.
 
 ## Executar localmente
 
@@ -36,15 +36,15 @@ O backend lê `backend/.env` sem sobrescrever variáveis do ambiente. Configurar
 - Gravações usam Idempotency-Key e versões. Repetição após falha não duplica a mesma operação; edição concorrente retorna conflito para atualização dos dados.
 - Erros não registram senha, cookie, corpo da requisição ou chave de servidor.
 
-Rotas: `/api/auth/session`, `/api/auth/login`, `/api/auth/logout`, `/api/state`, `/api/members`, `/api/create`, `/api/tasks`, `/api/classes/<id>`, `/api/payments/<aluno>/<mes>`, `/api/payments/<aluno>/<mes>/undo` e `/api/receipts/<id>`.
+Rotas: `/api/health`, `/api/auth/session`, `/api/auth/login`, `/api/auth/logout`, `/api/state`, `/api/members`, `/api/create`, `/api/tasks`, `/api/classes/<id>`, `/api/payments/<aluno>/<mes>` e `/api/payments/<aluno>/<mes>/undo`.
 
-## Comprovantes
+## Pagamentos sem comprovantes
 
-Pix com anexo opcional, até 10 MB. PDF é analisado por parser; imagens passam por verificação de formato/integridade e limite de pixels. O upload precede a transação de confirmação. Chaves internas são estáveis por requisição e conteúdo; um reenvio só reaproveita o objeto se os bytes corresponderem, sem sobrescrever arquivos.
+As confirmações usam JSON com método e versão; aluno e mês vêm da rota. Formulários antigos sem arquivos continuam aceitos para compatibilidade. Anexos em qualquer campo e metadados de arquivos enviados pelo cliente são recusados. O limite de corpo foi reduzido para 256 KB, suficiente para os cadastros atuais.
 
-Em falha de resultado incerto após upload, o objeto é preservado para não apagar um comprovante possivelmente já confirmado. Objetos órfãos e versões aposentadas precisam de uma rotina de conciliação/retenção antes de crescerem significativamente. Não há exclusão automática ou limpeza destrutiva nesta entrega.
+`GET /api/receipts/<id>` foi removido. Não houve exclusão de arquivos, tabelas ou histórico. A edição de Pix mantém o vínculo existente, independentemente de flags de clientes antigos. A troca de método segue a regra do banco de aposentar o vínculo sem excluir seus bytes.
 
-Downloads exigem sessão e usam metadados privados do banco. Arquivos não ficam em uma pasta pública. Não há validação automática de liquidação do Pix: confirmação continua manual.
+O esquema e o bucket antigos continuam privados. Não há validação automática de liquidação do Pix: a confirmação continua manual.
 
 ## Dados anteriores
 
@@ -67,6 +67,10 @@ python -m unittest discover -s backend/tests -v
 Testes usam gateway simulado e não alteram o Supabase remoto. Testes do banco estão em `supabase/tests`. Foram feitos também teste transacional no PostgreSQL real com rollback, verificação de permissões, envio/leitura privada e exclusão dos arquivos temporários de teste pelo Storage, e verificação HTTP do proxy/API. O login real foi confirmado pelo usuário; demais fluxos visuais ainda precisam de aceite manual.
 
 ## Publicação
+
+A hospedagem escolhida é a **Vercel**, com Flask em uma função e interface/PWA na CDN, no mesmo domínio. Use a raiz do repositório como Root Directory e siga [o guia da Vercel](../docs/publicacao-vercel.md). `app.py`, `vercel.json`, `.python-version` e `requirements.txt` na raiz definem a implantação. O requirements da raiz contém apenas as dependências necessárias à API; não inclui o banco de demonstração, bibliotecas de upload ou Waitress. Não iniciar `run_server.py` na Vercel.
+
+As opções abaixo são para execução em um servidor tradicional:
 
 - Executar `npm run build` em `my-app`; Flask pode servir `my-app/dist` junto à API ou ficar atrás de proxy no mesmo domínio.
 - Usar `python run_server.py --host 0.0.0.0 --port PORTA` conforme a hospedagem, atrás de HTTPS. `APP_ENV=production` exige `APP_ORIGIN=https://seu-dominio` e ativa cookie Secure.
