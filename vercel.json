@@ -6,6 +6,7 @@
   "functions": {
     "app.py": {
       "maxDuration": 60,
+      "includeFiles": "my-app/dist/**",
       "excludeFiles": "{backend/tests/**,backend/instance/**,my-app/**,design-system-sella*/**,docs/**,supabase/**,public/**,**/.env,**/.env.*,**/__pycache__/**}"
     }
   },

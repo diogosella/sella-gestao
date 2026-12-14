@@ -8,6 +8,7 @@ Repositório: https://github.com/diogosella/sella-gestao
 - `requirements.txt` e `.python-version`: dependências mínimas da API e Python 3.13.
 - `vercel.json`: build, função Python, cabeçalhos de cache e rotas do React.
 - `my-app/scripts/build-vercel.mjs`: copia o build do React/PWA para `public`, servido pela CDN.
+- A função também inclui explicitamente `my-app/dist/**`. Isso permite ao Flask entregar a interface e os arquivos PWA quando a camada de arquivos estáticos não os encaminha à CDN, sem incluir fontes, dependências de desenvolvimento ou credenciais.
 - `.vercelignore` e exclusões da função: mantêm credenciais, dados locais, testes e material de desenvolvimento fora da implantação. `my-app/public` precisa ser enviado: contém os arquivos de instalação.
 
 A interface e `/api` compartilham a mesma origem. O login continua usando cookie HttpOnly e CSRF. Nenhum banco, arquivo de comprovante ou cadastro fictício é criado ao publicar. O banco Supabase atual e suas permissões permanecem como estão.
