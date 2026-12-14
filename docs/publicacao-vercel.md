@@ -87,8 +87,9 @@ Não é preciso aplicar migrações novas para esta implantação. A recuperaç�
 
 ## Conferências locais feitas nesta preparação
 
-- 32 testes do frontend aprovados, incluindo renderização sem campo de comprovante e compatibilidade dos dados antigos.
-- 22 testes da API/entrada Vercel aprovados, incluindo origem exata, cookie Secure, bloqueio de anexos e preservação do vínculo antigo de Pix.
+- 34 testes do frontend aprovados, incluindo preferências de login, renderização sem campo de comprovante e compatibilidade dos dados antigos.
+- 26 testes da API/entrada Vercel aprovados, incluindo sessão persistente opcional, origem exata, cookie Secure, bloqueio de anexos e preservação do vínculo antigo de Pix.
+- 32 testes PostgreSQL aprovados, incluindo os limites de 12 horas/30 dias e revogação de sessões lembradas.
 - Teste de navegador do PWA aprovado, com cache público, abertura offline, reconexão e atualização sem perder preenchimento.
 - Build TypeScript/Vite, ESLint e montagem da pasta pública aprovados.
 

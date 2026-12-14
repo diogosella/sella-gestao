@@ -13,7 +13,7 @@ before(async () => {
     create schema auth; create table auth.users(id uuid primary key, email text, email_confirmed_at timestamptz, banned_until timestamptz);
     create table auth.sessions(id uuid primary key,user_id uuid references auth.users(id),not_after timestamptz);
     create schema storage; create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);`)
-  for (const file of ['20261213190016_initial_schema.sql', '20261213192414_protected_api.sql']) await db.exec(await readFile(new URL('../migrations/' + file, import.meta.url), 'utf8'))
+  for (const file of ['20261213190016_initial_schema.sql', '20261213192414_protected_api.sql', '20261214032539_remember_login.sql']) await db.exec(await readFile(new URL('../migrations/' + file, import.meta.url), 'utf8'))
 })
 beforeEach(async () => {
   await db.exec('begin')
@@ -49,6 +49,37 @@ test('sessão só é criada para a administradora com sessão válida no Auth', 
 })
 test('sessão inválida do provedor é recusada', async () => {
   await assert.rejects(session('create',{hash:'a'.repeat(64),user_id:admin,provider_session_id:key,csrf:'csrf'}), /sem acesso administrativo/)
+})
+
+test('lembrar acesso dura 30 dias; sessões comuns mantêm limite de 12 horas', async () => {
+  for (const [remember, hours, hash] of [[undefined, 12, 'a'], [false, 12, 'b'], [true, 720, 'c']]) {
+    await session('create', {hash: hash.repeat(64), user_id: admin, provider_session_id: provider, csrf: 'teste', ...(remember === undefined ? {} : {remember}), expires_at: '2999-01-01'})
+    const row = (await db.query('select extract(epoch from (expires_at-created_at))/3600 as hours from sella.web_sessions where token_hash=$1', [hash.repeat(64)])).rows[0]
+    assert.equal(Number(row.hours), hours)
+  }
+})
+
+test('opção de lembrar exige booleano, sem aceitar strings ou durações arbitrárias', async () => {
+  for (const remember of ['true', 1, null, {}, []]) {
+    await db.exec('savepoint invalid_remember')
+    await assert.rejects(session('create', {hash:'a'.repeat(64),user_id:admin,provider_session_id:provider,csrf:'teste',remember}), /Opção de sessão inválida/)
+    await db.exec('rollback to savepoint invalid_remember')
+  }
+})
+
+test('sessão lembrada respeita expiração e revogação, inclusive do provedor', async () => {
+  const data = {hash:'a'.repeat(64),user_id:admin,provider_session_id:provider,csrf:'teste',remember:true}
+  await session('create', data)
+  await session('delete', {hash:data.hash})
+  assert.equal(await session('get', {hash:data.hash}), null)
+  await session('create', data)
+  await db.query("update sella.web_sessions set expires_at=now()-interval '1 second' where token_hash=$1", [data.hash])
+  assert.equal(await session('get', {hash:data.hash}), null)
+  await session('create', data)
+  await db.exec('reset role')
+  await db.query("update auth.sessions set not_after=now()-interval '1 second' where id=$1", [provider])
+  await db.exec('set local role service_role')
+  assert.equal(await session('get', {hash:data.hash}), null)
 })
 test('limitação de tentativas impede a sexta tentativa no período', async () => {
   for(let i=0;i<5;i++) assert.equal((await session('throttle',{key:'login'})).allowed,true)

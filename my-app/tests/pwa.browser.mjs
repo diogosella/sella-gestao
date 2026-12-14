@@ -10,12 +10,26 @@ import { chromium } from 'playwright'
 test('PWA no navegador: instalação, cache público, abertura offline e retorno online', { timeout: 60000 }, async () => {
   const dist = fileURLToPath(new URL('../dist/', import.meta.url))
   let workerRevision = 0
+  let signedIn = false
+  const logins = []
+  const user = { id: '00000000-0000-4000-8000-000000000001', email: 'lembrar@teste.invalid' }
   const mime = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html; charset=utf-8', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.woff2': 'font/woff2' }
   const server = createServer(async (request, response) => {
     const path = new URL(request.url, 'http://localhost').pathname
     if (path.startsWith('/api/')) {
-      response.writeHead(path === '/api/auth/session' ? 200 : 401, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
-      response.end(JSON.stringify(path === '/api/auth/session' ? { user: null, csrf: null } : { error: 'Entre na sua conta para continuar.' }))
+      let status = 200, body
+      if (path === '/api/auth/login') {
+        let data = ''
+        for await (const chunk of request) data += chunk
+        logins.push(JSON.parse(data))
+        signedIn = true
+        body = { user, csrf: 'csrf-ficticio' }
+      } else if (path === '/api/auth/logout') { signedIn = false; body = { ok: true } }
+      else if (path === '/api/auth/session') body = { user: signedIn ? user : null, csrf: signedIn ? 'csrf-ficticio' : null }
+      else if (path === '/api/state' && signedIn) body = { members: [], tasks: [], classes: [], payments: {} }
+      else { status = 401; body = { error: 'Entre na sua conta para continuar.' } }
+      response.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+      response.end(JSON.stringify(body))
       return
     }
     const file = resolve(dist, '.' + path)
@@ -51,6 +65,8 @@ test('PWA no navegador: instalação, cache público, abertura offline e retorno
     const manifest = await cdp.send('Page.getAppManifest')
     assert.equal(manifest.errors.length, 0)
     assert.equal(JSON.parse(manifest.data).short_name, 'Sella')
+    assert.ok(JSON.parse(manifest.data).name.includes('Gestão de alunos'))
+    assert.ok((await page.title()).includes('Gestão de alunos'))
     const api = await page.evaluate(async () => (await fetch('/api/receipts/teste')).status)
     assert.equal(api, 401)
     const publicCache = await page.evaluate(async () => {
@@ -78,6 +94,31 @@ test('PWA no navegador: instalação, cache público, abertura offline e retorno
     assert.equal(await page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration()).waiting), true)
     await page.getByRole('button', { name: 'Depois', exact: true }).click()
     assert.equal(await page.getByText('Atualização disponível.', { exact: true }).count(), 0)
+    const remember = page.getByRole('checkbox', { name: 'Lembrar de mim' })
+    assert.equal(await remember.isChecked(), false)
+    assert.equal(await page.getByLabel('Senha', { exact: true }).getAttribute('autocomplete'), 'current-password')
+    await page.getByLabel('E-mail', { exact: true }).fill(user.email)
+    await page.getByLabel('Senha', { exact: true }).fill('senha-ficticia-do-teste')
+    await remember.check()
+    await page.getByRole('button', { name: 'Entrar', exact: true }).click()
+    await page.getByRole('heading', { name: 'Visão geral', exact: true }).waitFor()
+    assert.equal(logins.at(-1).remember, true)
+    const saved = await page.evaluate(() => Object.fromEntries(Object.entries(localStorage)))
+    assert.deepEqual(saved, { 'sella.login.email': user.email })
+    await page.getByRole('button', { name: 'Sair', exact: true }).click()
+    await page.getByRole('heading', { name: 'Entrar no sistema' }).waitFor()
+    assert.equal(await page.getByLabel('E-mail', { exact: true }).inputValue(), user.email)
+    assert.equal(await page.getByLabel('Senha', { exact: true }).inputValue(), '')
+    assert.equal(await remember.isChecked(), true)
+    await remember.uncheck()
+    await page.getByLabel('Senha', { exact: true }).fill('senha-ficticia-do-teste')
+    await page.getByRole('button', { name: 'Entrar', exact: true }).click()
+    await page.getByRole('heading', { name: 'Visão geral', exact: true }).waitFor()
+    assert.equal(logins.at(-1).remember, false)
+    assert.equal(await page.evaluate(() => localStorage.getItem('sella.login.email')), null)
+    await page.getByRole('button', { name: 'Sair', exact: true }).click()
+    await page.getByRole('heading', { name: 'Entrar no sistema' }).waitFor()
+    assert.equal(await page.getByLabel('E-mail', { exact: true }).inputValue(), '')
     assert.deepEqual(errors, [])
   } finally {
     if (context) await context.close()

@@ -30,7 +30,7 @@ O backend lê `backend/.env` sem sobrescrever variáveis do ambiente. Configurar
 
 - Login por email/senha no Supabase Auth, validado no servidor. Somente o UUID em `sella.administrator` obtém sessão na aplicação.
 - Tokens do provedor são usados somente durante o login e não são guardados no navegador nem no banco da aplicação.
-- Cookie opaco `HttpOnly`, `SameSite=Lax`, válido por 12 horas; `Secure` em produção. No banco fica somente seu hash, com CSRF e vínculo à sessão do Auth.
+- Cookie opaco `HttpOnly`, `SameSite=Lax`, com `Secure` em produção. Com **Lembrar de mim**, cookie e sessão duram até 30 dias; sem a opção, o cookie é de sessão do navegador e o banco limita o acesso a 12 horas. No banco fica somente seu hash, com CSRF e vínculo à sessão do Auth. Sair revoga a sessão nos dois casos.
 - Toda operação protegida verifica se a sessão existe, não expirou, pertence à administradora e continua válida no Auth. Revogação da sessão do Auth invalida o acesso; logout revoga a sessão da aplicação.
 - Escritas exigem origem exata, cabeçalho da aplicação e token CSRF. A autenticação também valida a origem e limita tentativas por IP e email, sem guardar esses identificadores em texto claro no limitador.
 - Gravações usam Idempotency-Key e versões. Repetição após falha não duplica a mesma operação; edição concorrente retorna conflito para atualização dos dados.

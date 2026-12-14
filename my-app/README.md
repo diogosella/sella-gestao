@@ -1,4 +1,4 @@
-# Tamiris Sella · Gestão do estúdio
+# Tamiris Sella · Gestão de alunos
 
 Interface para acompanhar alunos, pagamentos, agenda e tarefas de um estúdio de pilates. React 18, TypeScript e Vite.
 
@@ -30,6 +30,8 @@ O backend usa Supabase Auth e PostgreSQL. O Storage privado anterior foi preserv
 ## Limites de armazenamento e pagamentos
 
 Login obrigatório para a conta administrativa. O navegador recebe cookie HttpOnly e mantém somente o token CSRF em memória; não armazena JWT ou refresh token do Supabase. A Secret key é exclusiva do backend. Todos os módulos são persistidos no Supabase pela API e atualizados ao retornar à aba.
+
+No login, **Lembrar de mim** mantém o acesso por até 30 dias e preenche o e-mail nas próximas entradas. Sem marcar, a sessão depende do cookie de sessão do navegador e expira em até 12 horas no servidor. Sair encerra o acesso em ambos os casos. O sistema guarda somente o e-mail como preferência local, nunca a senha. O preenchimento de senha usa o gerenciador do próprio navegador (`autocomplete="current-password"`).
 
 Novos pagamentos são separados por aluno/mês no PostgreSQL. Confirmar dezembro não confirma janeiro. Gravações aguardam resposta do servidor e usam idempotência/versão para evitar duplicação e sobrescrita. Em conflitos, atualizar os dados antes de tentar novamente.
 

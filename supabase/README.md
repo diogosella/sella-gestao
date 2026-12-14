@@ -27,7 +27,7 @@ React → /api no mesmo domínio → Flask
 
 Flask usa apenas as chaves de servidor e pública do projeto, sem conexão direta PostgreSQL ou DATABASE_URL no runtime. A configuração SQLAlchemy/DATABASE_URL anterior fica restrita à demonstração legada. Nunca inserir Secret key, senha de banco ou cookie em variável VITE_, frontend ou Git.
 
-O cookie da aplicação dura 12 horas. Somente o hash do token fica no banco. O vínculo com `auth.sessions` permite recusar uma sessão revogada pelo Auth, além da expiração/revogação da própria aplicação. Tokens JWT/refresh do provedor não são persistidos pelo aplicativo. Sessões expiradas são removidas na criação de novas sessões.
+Com **Lembrar de mim**, cookie e sessão da aplicação duram no máximo 30 dias. Sem essa opção, o cookie não é persistente e a sessão no banco mantém o limite de 12 horas. A migração `20261214032539_remember_login.sql` acrescenta a opção sem prolongar sessões já existentes. Somente o hash do token fica no banco. O vínculo com `auth.sessions` permite recusar uma sessão revogada pelo Auth, além da expiração/revogação da própria aplicação. Tokens JWT/refresh do provedor não são persistidos pelo aplicativo. Sessões expiradas são removidas na criação de novas sessões.
 
 ## Testes
 

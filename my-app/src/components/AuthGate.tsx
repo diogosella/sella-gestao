@@ -6,6 +6,7 @@ import { requestApi, setCsrf, writeApi } from '../lib/api'
 import { clearLocalizedValidity, localizeInvalidField } from '../lib/formValidation'
 import logo from '../assets/logo.png'
 import PwaInstall from './PwaInstall'
+import { readLoginEmail, saveLoginEmail } from '../lib/loginPreferences'
 
 interface Session { user: AuthUser | null; csrf: string | null }
 export default function AuthGate({ children }: { children: ReactNode }) {
@@ -14,6 +15,8 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
+  const [savedEmail, setSavedEmail] = useState(readLoginEmail)
+  const [remember, setRemember] = useState(() => !!savedEmail)
   const revision = useRef(0)
   const applySession = useCallback((next: Session) => { ++revision.current; setCsrf(next.csrf); setSession(next) }, [])
   const restore = useCallback(async () => {
@@ -37,7 +40,13 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     if (saving) return
     const data = new FormData(event.currentTarget)
     setSaving(true); setError('')
-    try { applySession(await writeApi<Session>('/auth/login', 'POST', { email: data.get('email'), password: data.get('password') })) }
+    try {
+      const email = String(data.get('email') ?? '')
+      const next = await writeApi<Session>('/auth/login', 'POST', { email, password: data.get('password'), remember })
+      saveLoginEmail(email, remember)
+      setSavedEmail(remember ? email : '')
+      applySession(next)
+    }
     catch (err) { setError(err instanceof Error ? err.message : 'Não foi possível entrar.') }
     finally { setSaving(false) }
   }
@@ -49,11 +58,12 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   if (session.user) return <AuthContext.Provider value={{ user: session.user, logout }}>{children}</AuthContext.Provider>
   return <main className="auth-screen" onInvalidCapture={localizeInvalidField} onInputCapture={clearLocalizedValidity}>
     <section className="auth-card"><div className="auth-brand"><img src={logo} alt="Tamiris Sella" /></div><h1>Entrar no sistema</h1>
-      <form onSubmit={login} aria-busy={saving}>
+      <form onSubmit={login} aria-busy={saving} autoComplete="on">
         {error && <p className="form-error" role="alert">{error}</p>}
         <fieldset disabled={saving} className="auth-fields"><legend className="sr-only">Dados de acesso</legend>
-          <label className="field">E-mail<input name="email" type="email" autoComplete="username" required maxLength={255} autoFocus /></label>
-          <label className="field">Senha<span className="auth-password"><input name="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" required maxLength={1024} /><button type="button" className="text-link" aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'} onClick={() => setShowPassword(value => !value)}>{showPassword ? 'Ocultar' : 'Mostrar'}</button></span></label>
+          <label className="field">E-mail<input id="login-email" name="email" type="email" defaultValue={savedEmail} autoComplete="username" required maxLength={255} autoFocus /></label>
+          <label className="field">Senha<span className="auth-password"><input id="login-password" aria-label="Senha" name="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" required maxLength={1024} /><button type="button" className="text-link" aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'} onClick={() => setShowPassword(value => !value)}>{showPassword ? 'Ocultar' : 'Mostrar'}</button></span></label>
+          <div className="auth-remember-field"><label className="auth-remember"><input type="checkbox" name="remember" checked={remember} onChange={event => setRemember(event.target.checked)} aria-describedby="remember-help" /><span>Lembrar de mim</span></label><p id="remember-help">Manter acesso por até 30 dias neste dispositivo.</p></div>
           <button className="button primary" type="submit">{saving ? 'Entrando…' : 'Entrar'}</button>
         </fieldset>
       </form>

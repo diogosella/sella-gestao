@@ -20,6 +20,7 @@ BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(BASE_DIR / '.env')
 TZ = ZoneInfo('America/Sao_Paulo')
 MAX_REQUEST = 256 * 1024
+REMEMBER_SESSION_SECONDS = 30 * 24 * 60 * 60
 METHODS = {'pix', 'cash', 'credit_card', 'debit_card', 'bank_transfer', 'bank_slip'}
 
 
@@ -174,6 +175,9 @@ def create_app(gateway=None, config=None):
         data = request.get_json()
         if not isinstance(data, dict):
             raise ApiError('Requisição inválida.')
+        remember = data.get('remember', False)
+        if not isinstance(remember, bool):
+            raise ApiError('Informe uma opção válida para lembrar o acesso.')
         email, password = text(data, 'email', 255).lower(), text(data, 'password', 1024)
         # Preserve password whitespace: it is part of the credential.
         password = data['password']
@@ -191,7 +195,7 @@ def create_app(gateway=None, config=None):
             raise ApiError('Não foi possível validar o acesso.', 503) from None
         raw, csrf = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
         identity = gateway.session('create', {'hash': sha256(raw.encode()).hexdigest(), 'user_id': uid(user['id']),
-            'provider_session_id': provider_id, 'csrf': csrf})
+            'provider_session_id': provider_id, 'csrf': csrf, 'remember': remember})
         if not identity:
             raise ApiError('Esta conta não tem acesso ao estúdio.', 403)
         for key in keys:
@@ -200,7 +204,7 @@ def create_app(gateway=None, config=None):
         if old_hash:
             gateway.session('delete', {'hash': old_hash})
         response = jsonify(user={'id': identity['id'], 'email': identity['email']}, csrf=identity['csrf'])
-        response.set_cookie('sella_session', raw, max_age=43200, path='/api', httponly=True,
+        response.set_cookie('sella_session', raw, max_age=REMEMBER_SESSION_SECONDS if remember else None, path='/api', httponly=True,
             secure=app.config['APP_ENV'] == 'production', samesite='Lax')
         return response
 

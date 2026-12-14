@@ -23,10 +23,12 @@ class FakeGateway:
         self.calls, self.uploads = [], []
         self.sessions = {sha256(b'valid').hexdigest(): IDENTITY}
         self.allowed, self.fail_upload, self.fail_write = True, False, False
+        self.session_creations = []
 
     def session(self, action, data):
         if action == 'throttle': return {'allowed': self.allowed}
         if action == 'create':
+            self.session_creations.append(data.copy())
             identity = {**IDENTITY, 'csrf': data['csrf']}
             self.sessions[data['hash']] = identity
             return identity
@@ -105,6 +107,32 @@ class ApiTests(unittest.TestCase):
     def test_invalid_password_does_not_create_session(self):
         response = self.client.post('/api/auth/login', json={'email': 'admin@teste.invalid', 'password': 'incorreta'}, headers=self.headers)
         self.assertEqual(response.status_code, 401)
+
+    def test_remembered_login_uses_persistent_30_day_cookie_and_server_session(self):
+        response = self.client.post('/api/auth/login', json={'email': 'admin@teste.invalid', 'password': 'Senha-de-teste', 'remember': True}, headers=self.headers)
+        self.assertEqual(response.status_code, 200)
+        cookie = response.headers['Set-Cookie']
+        self.assertIn('Max-Age=2592000', cookie)
+        self.assertIn('HttpOnly', cookie)
+        self.assertIn('SameSite=Lax', cookie)
+        self.assertTrue(self.gateway.session_creations[-1]['remember'])
+        self.assertNotIn('password', self.gateway.session_creations[-1])
+        self.assertEqual(self.client.post('/api/auth/logout', json={}, headers={**self.headers, 'X-CSRF-Token': response.get_json()['csrf']}).status_code, 200)
+        self.assertEqual(self.client.get('/api/state').status_code, 401)
+
+    def test_normal_login_cookie_is_not_persisted_across_browser_sessions(self):
+        for extra in [{}, {'remember': False}]:
+            response = self.client.post('/api/auth/login', json={'email': 'admin@teste.invalid', 'password': 'Senha-de-teste', **extra}, headers=self.headers)
+            self.assertEqual(response.status_code, 200)
+            self.assertNotIn('Max-Age', response.headers['Set-Cookie'])
+            self.assertNotIn('Expires', response.headers['Set-Cookie'])
+            self.assertFalse(self.gateway.session_creations[-1]['remember'])
+
+    def test_invalid_remember_values_are_rejected_before_authentication(self):
+        for value in ['true', 1, None, {}, []]:
+            response = self.client.post('/api/auth/login', json={'email': 'admin@teste.invalid', 'password': 'Senha-de-teste', 'remember': value}, headers=self.headers)
+            self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.gateway.session_creations, [])
 
     def test_login_throttled_before_auth_call(self):
         self.gateway.allowed = False

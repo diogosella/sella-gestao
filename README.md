@@ -1,4 +1,4 @@
-# Sella · Gestão do estúdio
+# Sella · Gestão de alunos
 
 Sistema para gerenciar alunos, agenda, tarefas e confirmações de pagamento de um estúdio de pilates. Interface React/TypeScript, API Flask e persistência no Supabase, com acesso para uma conta administrativa.
 

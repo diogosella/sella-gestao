@@ -9,6 +9,11 @@
 .auth-password { position: relative; display: flex; align-items: center; }
 .auth-password input { padding-right: 78px !important; }
 .auth-password button { position: absolute; right: 12px; }
+.auth-remember { display: flex; align-items: center; gap: 10px; min-height: 44px; width: fit-content; cursor: pointer; font-weight: 600; }
+.auth-remember input { appearance: none; width: 21px; height: 21px; margin: 0; border: 1.5px solid var(--color-control-border); border-radius: 50%; background: white; cursor: pointer; flex-shrink: 0; }
+.auth-remember input:checked { border-color: var(--color-primary); background: radial-gradient(circle, white 0 3px, var(--color-primary) 3.5px); }
+.auth-remember input:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
+.auth-remember-field p { margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 1.5; }
 .sidebar-account { margin-top: auto; }
 .logout-button { width: 100%; border: 0; background: transparent; text-align: left; }
 .sidebar-account p { padding: 10px; color: var(--color-error); font-size: 12px; }
