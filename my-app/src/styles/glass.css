@@ -1,0 +1,53 @@
+/* Approved subtle material: selection and controls only. Cards and fields stay opaque. */
+.app-shell :is(.nav-link.active, .week-day.selected, .filter-tab.selected, .segmented-control button.selected, .topbar-clock, .button.secondary, .task-add, .class-open) {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: var(--color-primary);
+  background: var(--glass-fill);
+  border-color: transparent;
+  box-shadow: inset 0 1px 0 var(--glass-border), inset 0 0 0 1px var(--glass-line), inset 0 -1px 0 #ffffff8c, var(--glass-shadow);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
+}
+.app-shell :is(.nav-link.active, .week-day.selected, .filter-tab.selected, .segmented-control button.selected, .topbar-clock, .button.secondary, .task-add, .class-open)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--glass-reflection);
+  opacity: var(--glass-reflection-opacity);
+}
+.app-shell .week-day.selected {
+  box-shadow: inset 0 1px 0 var(--glass-border), inset 0 0 0 1px var(--glass-line), inset 0 -2px 0 #c19e388c, var(--glass-shadow);
+}
+.app-shell .button.primary {
+  background: linear-gradient(135deg, #633981f2, #350956fa 68%);
+  border-color: #ffffff24;
+  color: var(--color-text-on-primary);
+  box-shadow: inset 0 1px 0 #ffffff40, inset 0 -1px 0 #23063838, 0 5px 12px #3509561a;
+}
+.app-shell .topbar-clock > svg { color: var(--color-primary); }
+.app-shell .week-day.selected span { color: var(--color-primary); }
+@media (hover: hover) and (pointer: fine) {
+  .app-shell :is(.nav-link.active, .week-day.selected, .filter-tab.selected, .segmented-control button.selected, .button.secondary, .task-add):hover:not(:disabled):not([aria-disabled="true"]) {
+    background: var(--glass-fill-hover);
+    color: var(--color-primary);
+  }
+  .app-shell .button.primary:hover:not(:disabled):not([aria-disabled="true"]) {
+    background: linear-gradient(135deg, #72458ff2, #49136ffa 68%);
+  }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .app-shell :is(.nav-link.active, .week-day.selected, .filter-tab.selected, .segmented-control button.selected, .topbar-clock, .button.secondary, .task-add, .class-open) { background: var(--glass-fallback); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .app-shell :is(.nav-link.active, .week-day.selected, .filter-tab.selected, .segmented-control button.selected, .topbar-clock, .button.secondary, .task-add, .class-open) {
+    background: var(--glass-fallback);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .app-shell :is(.nav-link.active, .week-day.selected, .filter-tab.selected, .segmented-control button.selected, .topbar-clock, .button.secondary, .task-add, .class-open)::before { display: none; }
+}

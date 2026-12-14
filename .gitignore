@@ -1,0 +1,11 @@
+# Local credentials for every service; examples may be committed.
+.env
+.env.*
+!.env.example
+node_modules/
+.vercel/
+/public/
+__pycache__/
+.supabase/
+supabase/.temp/
+supabase/.branches/

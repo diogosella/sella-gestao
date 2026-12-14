@@ -1,0 +1,88 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createServer } from 'node:http'
+import { readFile, mkdtemp, rm } from 'node:fs/promises'
+import { resolve, extname, join, sep } from 'node:path'
+import { tmpdir } from 'node:os'
+import { fileURLToPath } from 'node:url'
+import { chromium } from 'playwright'
+
+test('PWA no navegador: instalação, cache público, abertura offline e retorno online', { timeout: 60000 }, async () => {
+  const dist = fileURLToPath(new URL('../dist/', import.meta.url))
+  let workerRevision = 0
+  const mime = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html; charset=utf-8', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.woff2': 'font/woff2' }
+  const server = createServer(async (request, response) => {
+    const path = new URL(request.url, 'http://localhost').pathname
+    if (path.startsWith('/api/')) {
+      response.writeHead(path === '/api/auth/session' ? 200 : 401, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+      response.end(JSON.stringify(path === '/api/auth/session' ? { user: null, csrf: null } : { error: 'Entre na sua conta para continuar.' }))
+      return
+    }
+    const file = resolve(dist, '.' + path)
+    if (file !== resolve(dist) && !file.startsWith(dist)) { response.writeHead(404); response.end(); return }
+    try {
+      let content, extension
+      try { content = await readFile(file); extension = extname(file) }
+      catch { content = await readFile(resolve(dist, 'index.html')); extension = '.html' }
+      if (path === '/sw.js') content = Buffer.from(content.toString() + '\n// test revision: ' + workerRevision)
+      response.writeHead(200, { 'Content-Type': mime[extension] || 'application/octet-stream', 'Cache-Control': 'no-cache' })
+      response.end(content)
+    } catch { response.writeHead(500); response.end() }
+  })
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  const profile = await mkdtemp(join(tmpdir(), 'sella-pwa-'))
+  let context
+  try {
+    context = await chromium.launchPersistentContext(profile, { channel: process.env.PWA_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : 'chromium'), headless: true })
+    const page = await context.newPage()
+    const errors = []
+    page.on('pageerror', error => errors.push(error.message))
+    const url = 'http://127.0.0.1:' + server.address().port
+    await page.goto(url)
+    await page.getByRole('heading', { name: 'Entrar no sistema' }).waitFor()
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.ready
+      if (!navigator.serviceWorker.controller) await new Promise(resolve => navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true }))
+    })
+    const cdp = await context.newCDPSession(page)
+    await cdp.send('Page.enable')
+    const { installabilityErrors } = await cdp.send('Page.getInstallabilityErrors')
+    assert.deepEqual(installabilityErrors, [], 'o navegador não pode apontar erros de instalação')
+    const manifest = await cdp.send('Page.getAppManifest')
+    assert.equal(manifest.errors.length, 0)
+    assert.equal(JSON.parse(manifest.data).short_name, 'Sella')
+    const api = await page.evaluate(async () => (await fetch('/api/receipts/teste')).status)
+    assert.equal(api, 401)
+    const publicCache = await page.evaluate(async () => {
+      const keys = await caches.keys()
+      return (await Promise.all(keys.map(async key => (await (await caches.open(key)).keys()).map(request => new URL(request.url).pathname)))).flat().sort()
+    })
+    assert.deepEqual(publicCache, ['/fonts/dm-sans-latin.woff2', '/icons/icon-180.png', '/icons/icon-192.png', '/icons/icon-512.png', '/offline.html'])
+    await context.setOffline(true)
+    await page.reload()
+    await page.getByRole('heading', { name: 'Você está sem conexão' }).waitFor()
+    assert.equal(await page.locator('img').evaluate(img => img.complete && img.naturalWidth > 0), true)
+    assert.equal(await page.evaluate(async () => { await document.fonts.ready; return document.fonts.check('16px "DM Sans"') }), true)
+    await page.setViewportSize({ width: 390, height: 844 })
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true)
+    await context.setOffline(false)
+    await page.getByRole('link', { name: 'Tentar novamente' }).click()
+    await page.getByRole('heading', { name: 'Entrar no sistema' }).waitFor()
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true)
+    await page.getByRole('button', { name: 'Instalar aplicativo' }).waitFor()
+    await page.getByLabel('E-mail').fill('teste-pwa@exemplo.invalid')
+    workerRevision++
+    await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update())
+    await page.getByText('Atualização disponível.', { exact: true }).waitFor()
+    assert.equal(await page.getByLabel('E-mail').inputValue(), 'teste-pwa@exemplo.invalid', 'uma atualização não pode recarregar a página durante o preenchimento')
+    assert.equal(await page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration()).waiting), true)
+    await page.getByRole('button', { name: 'Depois', exact: true }).click()
+    assert.equal(await page.getByText('Atualização disponível.', { exact: true }).count(), 0)
+    assert.deepEqual(errors, [])
+  } finally {
+    if (context) await context.close()
+    await new Promise(resolve => server.close(resolve))
+    if (!resolve(profile).startsWith(resolve(tmpdir()) + sep + 'sella-pwa-')) throw new Error('Diretório de teste inesperado')
+    await rm(profile, { recursive: true, force: true })
+  }
+})

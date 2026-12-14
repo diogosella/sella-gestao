@@ -1,0 +1,25 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "flask",
+  "buildCommand": "npm --prefix my-app ci --include=dev && npm --prefix my-app run build && node my-app/scripts/build-vercel.mjs",
+  "outputDirectory": "public",
+  "functions": {
+    "app.py": {
+      "maxDuration": 60,
+      "excludeFiles": "{backend/tests/**,backend/instance/**,my-app/**,design-system-sella*/**,docs/**,supabase/**,public/**,**/.env,**/.env.*,**/__pycache__/**}"
+    }
+  },
+  "rewrites": [
+    { "source": "/", "destination": "/index.html" },
+    { "source": "/members", "destination": "/index.html" },
+    { "source": "/create", "destination": "/index.html" },
+    { "source": "/agenda", "destination": "/index.html" },
+    { "source": "/payments", "destination": "/index.html" }
+  ],
+  "headers": [
+    { "source": "/(.*)", "headers": [{ "key": "Cache-Control", "value": "no-cache" }, { "key": "X-Content-Type-Options", "value": "nosniff" }] },
+    { "source": "/assets/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] },
+    { "source": "/api/(.*)", "headers": [{ "key": "Cache-Control", "value": "no-store" }] },
+    { "source": "/manifest.webmanifest", "headers": [{ "key": "Content-Type", "value": "application/manifest+json" }] }
+  ]
+}

@@ -1,0 +1,17 @@
+.git
+**/node_modules
+**/__pycache__
+**/.env
+**/.env.*
+backend/instance
+backend/tests
+backend/demo_data.py
+backend/legacy_demo.py
+backend/run_demo.py
+docs
+supabase
+design-system-sella
+design-system-sella-light/design-system-preview.html
+my-app/dist
+my-app/tests
+public
