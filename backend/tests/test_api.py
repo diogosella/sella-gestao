@@ -89,7 +89,24 @@ class ApiTests(unittest.TestCase):
         for path in ['/api/state', '/api/members', '/api/receipts/' + SID]:
             self.assertEqual(self.client.get(path).status_code, 401)
         self.assertEqual(self.client.post('/api/tasks', json={'text': 'Teste'}, headers=self.headers).status_code, 401)
+        self.assertEqual(self.client.patch('/api/members/1', json={}, headers=self.headers).status_code, 401)
         self.assertEqual(len(self.gateway.calls), 0)
+
+    def test_member_edit_validates_csrf_fields_and_version_before_writing(self):
+        self.authenticate()
+        data = {'tel': ' (11) 98888-7777 ', 'subscription': 'quarterly', 'paymentDate': 29, 'version': 2}
+        path = '/api/members/1'
+        self.assertEqual(self.client.patch(path, json=data, headers={**self.headers, 'X-CSRF-Token': 'incorreto'}).status_code, 403)
+        for invalid in ({'tel': '123'}, {'subscription': 'unknown'}, {'paymentDate': 32}, {'version': 0}):
+            self.assertEqual(self.client.patch(path, json={**data, **invalid}, headers=self.headers).status_code, 400)
+        self.assertEqual(self.gateway.calls, [])
+        response = self.client.patch(path, json={**data, 'name': 'Ignorado'}, headers=self.headers)
+        self.assertEqual(response.status_code, 200)
+        action, actor, payload, request_id, fingerprint = self.gateway.calls[-1]
+        self.assertEqual((action, actor), ('member_update', ADMIN))
+        self.assertEqual(payload, {**data, 'tel': data['tel'].strip(), 'id': 1})
+        self.assertEqual(request_id, self.headers['Idempotency-Key'])
+        self.assertEqual(len(fingerprint), 64)
 
     def test_invalid_cookie_is_not_accepted(self):
         self.client.set_cookie('sella_session', 'inventado', path='/api')

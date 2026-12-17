@@ -47,7 +47,10 @@ export function parseMembers(value: unknown): Member[] {
   return value.map((row: unknown) => {
     if (!row || typeof row !== 'object' || !('id' in row) || !('name' in row) || typeof row.id !== 'number' || typeof row.name !== 'string') throw new Error('Resposta inválida do servidor.')
     const item = row as Record<string, unknown>
-    return { id: row.id, name: row.name, tel: String(item.tel ?? ''), email: String(item.email ?? ''), paymentDay: String(item.paymentDay ?? ''), subscription: ['monthly', 'quarterly', 'yearly'].includes(String(item.subscription)) ? item.subscription as Member['subscription'] : 'unknown' }
+    const version = item.version
+    return { id: row.id, name: row.name, tel: String(item.tel ?? ''), email: String(item.email ?? ''), paymentDay: String(item.paymentDay ?? ''), subscription: ['monthly', 'quarterly', 'yearly'].includes(String(item.subscription)) ? item.subscription as Member['subscription'] : 'unknown',
+      ...(typeof version === 'number' && Number.isSafeInteger(version) && version > 0 ? { version } : {}),
+    }
   })
 }
 export function isTasks(value: unknown): value is Task[] {

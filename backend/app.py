@@ -50,14 +50,23 @@ def uid(value):
         raise ApiError('Identificador inválido.') from None
 
 
+def member_billing_data(data):
+    phone = text(data, 'tel', 20)
+    if not re.fullmatch(r'[0-9()+ .-]{10,20}', phone) or not 10 <= len(re.sub(r'\D', '', phone)) <= 15:
+        raise ApiError('Informe um telefone válido com DDD.')
+    subscription = text(data, 'subscription', 20)
+    payment_day = integer(data.get('paymentDate'))
+    if payment_day > 31 or subscription not in {'monthly', 'quarterly', 'yearly'}:
+        raise ApiError('Confira a periodicidade e o dia de pagamento (1 a 31).')
+    return {'tel': phone, 'subscription': subscription, 'paymentDate': payment_day}
+
+
 def member_data(data):
-    limits = {'name': 100, 'tel': 20, 'email': 255, 'cpf': 14, 'cep': 9, 'street': 255,
-        'housenum': 10, 'district': 255, 'city': 100, 'birth': 10, 'registerDate': 10, 'subscription': 20}
+    limits = {'name': 100, 'email': 255, 'cpf': 14, 'cep': 9, 'street': 255,
+        'housenum': 10, 'district': 255, 'city': 100, 'birth': 10, 'registerDate': 10}
     out = {key: text(data, key, limit) for key, limit in limits.items()}
     if not re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+', out['email']):
         raise ApiError('Informe um e-mail válido.')
-    if not re.fullmatch(r'[0-9()+ .-]{10,20}', out['tel']) or not 10 <= len(re.sub(r'\D', '', out['tel'])) <= 15:
-        raise ApiError('Informe um telefone válido com DDD.')
     if not re.fullmatch(r'(\d{11}|\d{3}\.\d{3}\.\d{3}-\d{2})', out['cpf']):
         raise ApiError('Informe um CPF com 11 dígitos.')
     if not re.fullmatch(r'\d{5}-?\d{3}', out['cep']):
@@ -71,10 +80,7 @@ def member_data(data):
             raise ValueError()
     except ValueError:
         raise ApiError('Informe datas válidas. O nascimento não pode ser futuro.') from None
-    out['paymentDate'] = integer(data.get('paymentDate'))
-    if out['paymentDate'] > 31 or out['subscription'] not in {'monthly', 'quarterly', 'yearly'}:
-        raise ApiError('Confira a periodicidade e o dia de pagamento (1 a 31).')
-    return out
+    return {**out, **member_billing_data(data)}
 
 
 def class_data(data):
@@ -237,6 +243,12 @@ def create_app(gateway=None, config=None):
     @app.post('/api/create')
     def create_member():
         return jsonify(write('member_create', member_data(request.form))), 201
+
+    @app.patch('/api/members/<int:member_id>')
+    def update_member(member_id):
+        data = request.get_json()
+        return jsonify(write('member_update', {**member_billing_data(data),
+            'id': integer(member_id), 'version': integer(data.get('version'))}))
 
     @app.post('/api/tasks')
     def create_task():

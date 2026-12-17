@@ -1,6 +1,6 @@
 import { before, beforeEach, afterEach, after, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import { PGlite } from '@electric-sql/pglite'
 const admin = '00000000-0000-4000-8000-000000000001'
 const stranger = '00000000-0000-4000-8000-000000000002'
@@ -13,7 +13,10 @@ before(async () => {
     create schema auth; create table auth.users(id uuid primary key, email text, email_confirmed_at timestamptz, banned_until timestamptz);
     create table auth.sessions(id uuid primary key,user_id uuid references auth.users(id),not_after timestamptz);
     create schema storage; create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);`)
-  for (const file of ['20261213190016_initial_schema.sql', '20261213192414_protected_api.sql', '20261214032539_remember_login.sql']) await db.exec(await readFile(new URL('../migrations/' + file, import.meta.url), 'utf8'))
+  const migrations = new URL('../migrations/', import.meta.url)
+  for (const file of (await readdir(migrations)).filter(name => name.endsWith('.sql')).sort()) {
+    await db.exec(await readFile(new URL(file, migrations), 'utf8'))
+  }
 })
 beforeEach(async () => {
   await db.exec('begin')
@@ -36,6 +39,25 @@ async function member() {
 test('papel de navegador não pode chamar RPCs de servidor', async () => {
   await db.exec('set local role authenticated')
   await assert.rejects(session('get',{hash:'a'.repeat(64)}), /permission denied/)
+})
+test('edição da ficha preserva pagamentos e cadastros e recusa uma versão antiga', async () => {
+  const id = await member()
+  const before = (await api('state')).members[0]
+  const payment = await api('payment_confirm', { memberId: id, month: '2026-12', method: 'pix', version: 0 })
+  const changes = { id, version: before.version, tel: '(11) 98888-7777', subscription: 'quarterly', paymentDate: 29 }
+  const updated = await api('member_update', changes, key, 'edicao-teste')
+  assert.deepEqual(updated, { ...before, tel: changes.tel, subscription: 'quarterly', paymentDay: '29', version: before.version + 1 })
+  assert.deepEqual(await api('member_update', changes, key, 'edicao-teste'), updated)
+  await db.exec('savepoint stale_member')
+  await assert.rejects(api('member_update', { ...changes, tel: '11999999999' }), /ficha foi alterada/)
+  await db.exec('rollback to savepoint stale_member')
+  const state = await api('state')
+  assert.deepEqual(state.members, [updated])
+  assert.deepEqual(state.payments['2026-12'][id], payment)
+})
+test('papel de navegador não pode editar fichas pela RPC', async () => {
+  await db.exec('set local role authenticated')
+  await assert.rejects(api('member_update', { id: 1 }), /permission denied/)
 })
 test('chave de servidor não transforma usuário comum em administrador', async () => {
   await assert.rejects(db.query("select public.sella_api('state',$1)",[stranger]), /sem acesso administrativo/)

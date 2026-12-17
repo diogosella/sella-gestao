@@ -54,7 +54,7 @@ Todos os campos atualmente apresentados no formulário são obrigatórios:
 - Acessar a página de pagamentos pela ficha.
 - Alunos com plano ausente/desconhecido podem ser exibidos como “Não informado” quando vindos de registros legados; o formulário de novos cadastros não oferece esse plano.
 
-Edição/inativação de alunos e exposição dos demais dados na ficha são recomendações da auditoria, mas não ações existentes nas telas. Ficam fora deste escopo até uma ampliação explícita. Os dados coletados devem ser preservados integralmente no banco.
+A ficha permite corrigir telefone, periodicidade e dia de pagamento. Se outro acesso salvar a mesma ficha primeiro, a edição desatualizada é recusada e a lista é atualizada ao fechar a edição. Os outros campos do cadastro e os pagamentos já registrados são preservados.
 
 ## 3. Pagamentos
 
@@ -143,4 +143,4 @@ Não há seleção de alunos, capacidade, presença, recorrência, reposição, 
 
 ## Resultado da etapa 1
 
-O escopo cobre os fluxos acima com persistência central. Contratos com valores, geração de cobranças por ciclo, edição e inativação de alunos e participantes das aulas ficam como evoluções até aprovação explícita. No aceite, a responsável deve confirmar o fluxo para corrigir dados de cadastro caso haja erros na operação diária.
+O escopo cobre os fluxos acima com persistência central. Contratos com valores, geração de cobranças por ciclo, alteração dos demais campos da ficha, inativação de alunos e participantes das aulas ficam como evoluções. No aceite, a responsável deve confirmar a edição de telefone, plano e vencimento.
