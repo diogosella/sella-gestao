@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { dueDate, paymentStatus, matchesMember, parseMembers, isClasses, isPayments, isTasks, localDate, startOfWeek, dateFromKey } from '../src/lib/studio.ts'
+import { dueDate, paymentStatus, matchesMember, parseMembers, isClasses, isPayments, isTasks, localDate, startOfWeek, dateFromKey, monthKey } from '../src/lib/studio.ts'
+import { parseStudioTime, studioDay, studioTime } from '../src/lib/studioTime.ts'
 
 const member = { id: 7, name: 'João da Silva', tel: '11999990000', email: 'joao@example.test', paymentDay: '10', subscription: 'monthly' }
 
@@ -24,9 +25,18 @@ test('vencimentos se ajustam ao último dia do mês, inclusive ano bissexto', ()
   assert.equal(localDate(dueDate({ paymentDay: '31' }, '2026-04')), '2026-04-30')
 })
 test('mensalidade só fica atrasada depois do dia de vencimento', () => {
-  assert.equal(paymentStatus(member, '2026-12', {}, new Date(2026, 11, 10, 23, 59)), 'Pendente')
-  assert.equal(paymentStatus(member, '2026-12', {}, new Date(2026, 11, 11)), 'Atrasado')
-  assert.equal(paymentStatus(member, '2027-01', {}, new Date(2026, 11, 11)), 'Pendente')
+  assert.equal(paymentStatus(member, '2026-12', {}, new Date('2026-12-11T02:59:00Z')), 'Pendente')
+  assert.equal(paymentStatus(member, '2026-12', {}, new Date('2026-12-11T03:00:00Z')), 'Atrasado')
+  assert.equal(paymentStatus(member, '2027-01', {}, new Date('2026-12-11T03:00:00Z')), 'Pendente')
+})
+test('a virada do mês e os horários da agenda seguem São Paulo', () => {
+  const instant = new Date('2027-01-01T01:30:00Z')
+  assert.equal(monthKey(instant), '2026-12')
+  assert.equal(studioDay(instant), '2026-12-31')
+  assert.equal(studioTime(instant).toFormat('HH:mm'), '22:30')
+  assert.equal(parseStudioTime('2026-12-31', '22:30').toISOString(), instant.toISOString())
+  assert.equal(parseStudioTime('2026-02-31', '10:30'), null)
+  assert.equal(parseStudioTime('2026-12-31', '24:00'), null)
 })
 test('planos sem regras completas exigem conferência, sem atraso inventado', () => {
   for (const subscription of ['quarterly', 'yearly', 'unknown']) {

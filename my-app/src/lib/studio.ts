@@ -1,9 +1,11 @@
 import type { Member, Payments, PaymentStatus, StudioClass, Task } from '../types'
 import { isPaid, isPaymentEntry } from './paymentRecords.ts'
+import { studioDay } from './studioTime.ts'
 
 export const planLabels = { monthly: 'Mensal', quarterly: 'Trimestral', yearly: 'Anual', unknown: 'Não informado' }
-export function monthKey(date = new Date()) { return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}` }
-export function localDate(date = new Date()) { return `${monthKey(date)}-${String(date.getDate()).padStart(2, '0')}` }
+export function monthKey(now = new Date()) { return studioDay(now).slice(0, 7) }
+// Date picker cells and due dates represent calendar dates, independent of an instant.
+export function localDate(date: Date) { return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}` }
 export function startOfWeek(date: Date) {
   const start = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12)
   start.setDate(start.getDate() - ((start.getDay() + 6) % 7))
@@ -25,8 +27,7 @@ export function paymentStatus(member: Member, month: string, payments: Payments,
   if (isPaid(payments[month]?.[member.id])) return 'Pago'
   const due = dueDate(member, month)
   if (member.subscription !== 'monthly' || !due) return 'Verificar plano'
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-  return due < today ? 'Atrasado' : 'Pendente'
+  return localDate(due) < studioDay(now) ? 'Atrasado' : 'Pendente'
 }
 export function initials(name: string) { return name.trim().split(/\s+/).filter(Boolean).map(s => s[0]).slice(0, 2).join('').toUpperCase() || 'AL' }
 export function normalize(text: string) { return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR').trim() }

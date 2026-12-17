@@ -1,6 +1,6 @@
 # Regras da primeira entrega
 
-Data: 13/12/2026.
+Escopo inicial definido em 13/12/2026 e atualizado com as decisões posteriores.
 
 ## Base do escopo
 
@@ -10,11 +10,12 @@ As sugestões de ampliação em `auditoria-entrega.md` não são funcionalidades
 
 O comportamento de salvar somente no navegador é uma limitação técnica a corrigir, não uma regra de produto a preservar.
 
-Decisão de infraestrutura: Supabase no plano gratuito, com PostgreSQL, Auth para a conta administrativa e Storage privado para comprovantes opcionais de Pix. A preparação está em `supabase/README.md`. Essa decisão substitui a proposta inicial de SQLite como banco de produção; a base SQLite de demonstração é preservada.
+O aplicativo está publicado na Vercel, com PostgreSQL e autenticação no Supabase. A preparação está em `supabase/README.md`. A base SQLite pertence à demonstração local.
 
 ## 1. Acesso e apresentação
 
 - Um estúdio, uma conta administrativa e um conjunto central de dados.
+- O PWA pode ser instalado no computador e no celular. Os fluxos de gestão exigem internet. A opção **Lembrar de mim** mantém o acesso por até 30 dias no dispositivo.
 - A mesma pessoa pode acessar pelo computador e celular; os dados devem ser os mesmos.
 - Interface, mensagens, datas e controles em português do Brasil.
 - Datas e horários do estúdio interpretados em `America/Sao_Paulo`; apresentação em dia/mês/ano e horário de 24 horas.
@@ -65,8 +66,8 @@ Edição/inativação de alunos e exposição dos demais dados na ficha são rec
 - Uma única confirmação ativa por aluno/mês. Repetir uma requisição não pode criar outra confirmação.
 - Confirmar um mês não confirma outro mês.
 - Registrar a data/hora da confirmação pelo servidor. A tela atual não coleta uma data efetiva de recebimento separada.
-- Editar permite mudar método e anexo; não representa um novo pagamento.
-- Desfazer exige confirmação adicional, remove o estado de pago e preserva o comprovante. Manter histórico técnico da alteração.
+- Editar permite mudar o método da confirmação existente.
+- Desfazer exige confirmação adicional, remove o estado de pago e mantém o histórico técnico da alteração.
 - Registros legados sem método ou data são apresentados como não informados; não inventar valores durante uma importação.
 
 ### Situações
@@ -89,17 +90,9 @@ Edição/inativação de alunos e exposição dos demais dados na ficha são rec
 
 **Lacuna registrada:** a interface atual não delimita os meses financeiros anteriores ao cadastro e permite navegar por referências livremente. Isso não autoriza criar dívidas históricas automaticamente. Qualquer futura geração de cobranças precisará definir a data de início financeiro e a política para esses períodos.
 
-## 4. Comprovantes
+## 4. Comprovantes históricos
 
-- Um anexo atual por confirmação, permitido somente quando o método for Pix.
-- Anexo opcional: Pix pode ser confirmado sem comprovante.
-- Formatos: PDF, JPG/JPEG, PNG e WEBP; tamanho máximo de 10 MB; arquivo vazio é rejeitado.
-- Permitir escolher, substituir e remover o anexo durante a edição.
-- Permitir visualizar/abrir e baixar o arquivo salvo.
-- Mudar de Pix para outro método retira o anexo da confirmação atual. A preservação de versões históricas e sua retenção pertencem à operação segura do armazenamento, sem reexpor o arquivo como anexo ativo.
-- Desfazer a confirmação preserva o comprovante para consulta/reutilização na reconfirmação.
-- Validar também no servidor; não basta a validação do navegador.
-- Acesso privado e autenticado. Uma gravação ou substituição malsucedida não pode quebrar a referência ou destruir o arquivo anteriormente salvo.
+O envio, a consulta e o download de comprovantes foram retirados desta entrega. Os arquivos gravados anteriormente permanecem no Storage privado do Supabase e seguem a decisão de retenção do estúdio.
 
 ## 5. Agenda
 
@@ -146,8 +139,8 @@ Não há seleção de alunos, capacidade, presença, recorrência, reposição, 
 - Evitar sobrescrita silenciosa entre duas abas/aparelhos.
 - Substituir avisos “salvo neste navegador” somente quando a persistência central estiver implementada.
 - Manter ambientes e alunos fictícios separados da produção.
-- Preparar backup/restauração incluindo comprovantes e migração reconciliada dos dados locais existentes.
+- Preparar backup do banco e comprovar a restauração em uma base separada. Incluir cópia dos arquivos históricos cuja retenção for acordada e reconciliar os dados locais que precisarem ser migrados.
 
 ## Resultado da etapa 1
 
-O escopo é tornar confiáveis e persistentes os fluxos que já existem na interface. A próxima etapa é modelar o banco para esses fluxos. Contratos com valores, geração de cobranças por ciclo, edição/inativação de alunos, participantes das aulas e demais ampliações propostas na auditoria ficam identificados como evoluções, não como requisitos implícitos desta primeira entrega.
+O escopo cobre os fluxos acima com persistência central. Contratos com valores, geração de cobranças por ciclo, edição e inativação de alunos e participantes das aulas ficam como evoluções até aprovação explícita. No aceite, a responsável deve confirmar o fluxo para corrigir dados de cadastro caso haja erros na operação diária.

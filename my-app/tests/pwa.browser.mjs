@@ -12,6 +12,8 @@ test('PWA no navegador: instalação, cache público, abertura offline e retorno
   let workerRevision = 0
   let signedIn = false
   const logins = []
+  const classFixture = { id: 'aula-teste', title: 'Pilates no fuso do estúdio', start: '2026-12-31T11:00:00.000Z', end: '2026-12-31T11:50:00.000Z', notes: '', version: 1 }
+  let savedClass
   const user = { id: '00000000-0000-4000-8000-000000000001', email: 'lembrar@teste.invalid' }
   const mime = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html; charset=utf-8', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.woff2': 'font/woff2' }
   const server = createServer(async (request, response) => {
@@ -26,7 +28,13 @@ test('PWA no navegador: instalação, cache público, abertura offline e retorno
         body = { user, csrf: 'csrf-ficticio' }
       } else if (path === '/api/auth/logout') { signedIn = false; body = { ok: true } }
       else if (path === '/api/auth/session') body = { user: signedIn ? user : null, csrf: signedIn ? 'csrf-ficticio' : null }
-      else if (path === '/api/state' && signedIn) body = { members: [], tasks: [], classes: [], payments: {} }
+      else if (path === '/api/state' && signedIn) body = { members: [], tasks: [], classes: [classFixture], payments: {} }
+      else if (path === '/api/classes/aula-teste' && request.method === 'PUT' && signedIn) {
+        let data = ''
+        for await (const chunk of request) data += chunk
+        savedClass = JSON.parse(data)
+        body = savedClass
+      }
       else { status = 401; body = { error: 'Entre na sua conta para continuar.' } }
       response.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
       response.end(JSON.stringify(body))
@@ -47,7 +55,7 @@ test('PWA no navegador: instalação, cache público, abertura offline e retorno
   const profile = await mkdtemp(join(tmpdir(), 'sella-pwa-'))
   let context
   try {
-    context = await chromium.launchPersistentContext(profile, { channel: process.env.PWA_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : 'chromium'), headless: true })
+    context = await chromium.launchPersistentContext(profile, { channel: process.env.PWA_BROWSER_CHANNEL || (process.platform === 'win32' ? 'msedge' : 'chromium'), headless: true, timezoneId: 'Asia/Tokyo' })
     const page = await context.newPage()
     const errors = []
     page.on('pageerror', error => errors.push(error.message))
@@ -116,6 +124,16 @@ test('PWA no navegador: instalação, cache público, abertura offline e retorno
     await page.getByRole('heading', { name: 'Visão geral', exact: true }).waitFor()
     assert.equal(logins.at(-1).remember, false)
     assert.equal(await page.evaluate(() => localStorage.getItem('sella.login.email')), null)
+    await page.goto(url + '/agenda?date=2026-12-31')
+    await page.getByRole('button', { name: 'Dia', exact: true }).click()
+    await page.getByText('08:00 – 08:50', { exact: true }).waitFor()
+    await page.getByText(classFixture.title, { exact: true }).click()
+    assert.equal(await page.locator('input[name="start"]').inputValue(), '08:00')
+    const save = page.waitForResponse(response => response.url().endsWith('/api/classes/aula-teste') && response.request().method() === 'PUT')
+    await page.getByRole('button', { name: 'Salvar alterações' }).click()
+    assert.equal((await save).status(), 200)
+    assert.equal(savedClass.start, classFixture.start)
+    assert.equal(savedClass.end, classFixture.end)
     await page.getByRole('button', { name: 'Sair', exact: true }).click()
     await page.getByRole('heading', { name: 'Entrar no sistema' }).waitFor()
     assert.equal(await page.getByLabel('E-mail', { exact: true }).inputValue(), '')

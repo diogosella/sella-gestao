@@ -53,14 +53,14 @@ test('agenda abre links após carregar dados, preserva a edição e limpa a sele
         assert.equal(dialogs().length, 1)
         act(() => navigate('/agenda?date=2026-12-13&class=aula-2'))
         assert.equal(title(), second.title)
-        assert.equal(calendar().date.getDate(), 13)
+        assert.equal(calendar().date.toISOString(), '2026-12-13T15:00:00.000Z')
         const reloadUrl = location.pathname + location.search
         act(() => root.unmount())
         act(() => { root = create(<MemoryRouter initialEntries={[reloadUrl]}><StudioContext.Provider value={{classes: [first, second], loading: false, error: '', busy: false}}><Screen /></StudioContext.Provider></MemoryRouter>) })
         assert.equal(title(), second.title, 'a URL de uma aula selecionada também deve sobreviver à remontagem')
         act(() => navigate('/agenda?date=2026-12-12&class=inexistente'))
         assert.equal(dialogs().length, 0, 'link inexistente não pode virar formulário de nova aula')
-        act(() => calendar().onNavigate(new Date(2027, 0, 15)))
+        act(() => calendar().onNavigate(new Date('2027-01-15T03:00:00Z')))
         assert.equal(new URLSearchParams(location.search).get('date'), '2027-01-15')
         assert.equal(new URLSearchParams(location.search).get('class'), null)
         act(() => root.unmount())
@@ -78,7 +78,7 @@ test('agenda abre links após carregar dados, preserva a edição e limpa a sele
         builder.onResolve({ filter: /components\/ui$/ }, () => ({ path: 'ui', namespace: 'test-layout' }))
         builder.onLoad({ filter: /.*/, namespace: 'test-layout' }, ({path}) => ({
           loader: 'js', contents: path === 'calendar'
-            ? `import React from 'react'; export const Calendar = props => React.createElement('calendar', props); export const momentLocalizer = () => ({})`
+            ? `import React from 'react'; export const Calendar = props => React.createElement('calendar', props); export const luxonLocalizer = () => ({})`
             : path === 'drag' ? 'export default Calendar => Calendar'
               : `import React from 'react'; export const PageHeader = ({action}) => action; export const Modal = ({children, onClose}) => React.createElement('dialog', {onClose}, children)`,
         }))
